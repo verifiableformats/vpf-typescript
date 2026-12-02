@@ -2,6 +2,7 @@
 
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -50,4 +51,11 @@ test("without a command the usage is told", () => {
   const run = vpf();
   assert.equal(run.status, 2);
   assert.match(run.stderr, /Usage: vpf check/);
+});
+
+test("--version says the version of the package", () => {
+  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
+  const run = vpf("--version");
+  assert.equal(run.status, 0);
+  assert.equal(run.stdout, `vpf ${version}\n`);
 });
