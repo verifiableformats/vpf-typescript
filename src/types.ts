@@ -1,7 +1,7 @@
-// A plan in VPF 1, as its JSON holds it.
+// A plan in VPF 1.1, as its JSON holds it.
 
-/** The `$schema` of every plan in VPF 1. */
-export const SCHEMA = "vpf/1";
+/** The `$schema` of every plan in VPF 1.1. */
+export const SCHEMA = "vpf/1.1";
 
 /** Who does a step. */
 export type By = "agent" | "algorithm" | "person" | "plan";
@@ -27,8 +27,8 @@ export type Start =
 export interface Limits {
   /** How many times refused work may be done again before the person is asked. 3 when absent. */
   repeats?: number;
-  /** The longest a run may take, in minutes. 60 when absent. */
-  minutes?: number;
+  /** When a run must be done: a date and time with its offset, or a duration from its start. No limit when absent. */
+  deadline?: string;
   /** The most one run may cost. */
   cost?: number;
   /** The most all runs may cost in a calendar month. */
@@ -58,6 +58,8 @@ export interface Proof {
   model?: string;
   /** For a person: what they are asked. */
   ask?: string;
+  /** For a person: the person or the group asked, where any one answers for all. The person who asked when absent. */
+  person?: string | string[];
 }
 
 /** One step of a plan. */
@@ -70,6 +72,16 @@ export interface Step {
   by: By;
   /** One proof, or a list asked in order. */
   proof?: Proof | Proof[];
+  /** The earlier steps it waits for. When absent, it waits for the step written before it. */
+  after?: string[];
+  /** When it must be done: a date and time with its offset, or a duration from its start. */
+  deadline?: string;
+  /** The answers it may give, one of which it gives. */
+  choices?: string[];
+  /** The one answer of an earlier step it is done for, as `{ step: "answer" }`. */
+  when?: Record<string, string>;
+  /** The earlier step for each item of whose answer it is done. */
+  for_each?: string;
   /** For an algorithm: the command line. */
   run?: string;
   /** For an algorithm: an agent behind the command. */
@@ -80,6 +92,8 @@ export interface Step {
   model?: string;
   /** For an agent: the only kinds of tools it may use. */
   tools?: Tool[];
+  /** For a person: the person or the group that does it. The person who asked when absent. */
+  person?: string | string[];
   /** For a plan: the other plan's name. */
   plan?: string;
 }

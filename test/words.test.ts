@@ -3,10 +3,10 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { check, words, wordsText } from "../src/index.js";
+import { check, deadlineWords, words, wordsText } from "../src/index.js";
 
 const text = `{
-  "$schema": "vpf/1",
+  "$schema": "vpf/1.1",
   "wish": "The report, sent",
   "steps": [
     { "id": "numbers", "do": "Export the sales.", "by": "algorithm", "run": "export", "on_fail": "agent" },
@@ -34,11 +34,11 @@ Step 2 · report
   What to do:     Write the report.
   Who does it:    An agent
   What proves it: These must be there: \`report.md\`
-                  The person answers yes to: “Send it?”
+                  The person who asked answers yes to: “Send it?”
 
 Step 3 · send
   What to do:     Send it.
-  Who does it:    A person
+  Who does it:    The person who asked
   What proves it: Their word stands.
 `,
   );
@@ -50,5 +50,59 @@ test("each step's words are given as data", () => {
   const [first, second] = words(plan);
   assert.equal(first?.number, 1);
   assert.equal(first?.who, "An algorithm runs `export`");
-  assert.deepEqual(second?.proofs[1], { says: "The person answers yes to:", quote: "Send it?" });
+  assert.deepEqual(second?.proofs[1], { says: "The person who asked answers yes to:", quote: "Send it?" });
+});
+
+test("people, order, choices and items read in words", () => {
+  const report = check(`{
+    "$schema": "vpf/1.1",
+    "wish": "A new hire",
+    "steps": [
+      { "id": "kind", "do": "Choose the contract.", "by": "person", "person": "finance",
+        "choices": ["employment", "agreement"], "deadline": "P1DT12H" },
+      { "id": "candidates", "do": "List them.", "by": "algorithm", "run": "list", "after": [] },
+      { "id": "interviews", "do": "Interview {{item}}.", "by": "person",
+        "person": ["ana", "bruno", "carla"], "after": ["kind", "candidates"],
+        "when": { "kind": "employment" }, "for_each": "candidates",
+        "deadline": "2027-01-15T18:00:00-03:00",
+        "proof": { "by": "person", "person": ["ana", "bruno"], "ask": "Done?" } }
+    ]
+  }`);
+  assert.deepEqual(report.problems, []);
+  assert.ok(report.plan);
+  assert.equal(
+    wordsText(report.plan),
+    `The wish: A new hire
+
+Step 1 · kind
+  What to do:     Choose the contract.
+  Answers one of: employment, agreement
+  When:           It must be done within 1 day and 12 hours.
+  Who does it:    finance
+  What proves it: Their word stands.
+
+Step 2 · candidates
+  What to do:     List them.
+  When:           At the start of the run, beside the other steps.
+  Who does it:    An algorithm runs \`list\`
+  What proves it: The command ends without an error.
+
+Step 3 · interviews
+  What to do:     Interview {{item}}.
+  When:           After kind and candidates.
+                  Only when kind answers “employment”.
+                  Once for each item of candidates, all at the same time.
+                  It must be done by 2027-01-15 18:00 (-03:00).
+  Who does it:    ana, bruno and carla, together
+  What proves it: ana or bruno answers yes to: “Done?”
+`,
+  );
+  const [first] = words(report.plan);
+  assert.deepEqual(first?.choices, ["employment", "agreement"]);
+});
+
+test("deadlines read in words", () => {
+  assert.equal(deadlineWords("P2W"), "within 2 weeks");
+  assert.equal(deadlineWords("PT1H30M"), "within 1 hour and 30 minutes");
+  assert.equal(deadlineWords("2027-01-15T18:00:00Z"), "by 2027-01-15 18:00 (UTC)");
 });

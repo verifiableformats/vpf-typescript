@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { check, describeProblem } from "../src/index.js";
+import { check, describeProblem, isDeadline } from "../src/index.js";
 
 test("a file that is not JSON is not a plan", () => {
   const report = check("{ nope");
@@ -17,7 +17,7 @@ test("a file that is not JSON is not a plan", () => {
 test("a problem names its step, its sentence and its detail", () => {
   const report = check(
     JSON.stringify({
-      $schema: "vpf/1",
+      $schema: "vpf/1.1",
       wish: "A report",
       steps: [{ id: "write", do: "Write about {{later}}.", by: "agent", proof: { by: "person" } }],
     }),
@@ -36,8 +36,43 @@ test("a problem names its step, its sentence and its detail", () => {
 });
 
 test("a plan's problems about the whole plan say so", () => {
-  const report = check(JSON.stringify({ $schema: "vpf/1", wish: " ", steps: [{ id: "a", do: "A.", by: "person" }] }));
+  const report = check(JSON.stringify({ $schema: "vpf/1.1", wish: " ", steps: [{ id: "a", do: "A.", by: "person" }] }));
   const problem = report.problems[0];
   assert.ok(problem);
   assert.equal(describeProblem(problem), "plan.wish: the whole plan: The plan does not say what the person wishes.");
+});
+
+test("deadlines are dates with offsets or durations above zero", () => {
+  const good = [
+    "P7D",
+    "P2W",
+    "PT45M",
+    "P1DT12H",
+    "PT0H30M",
+    "2027-01-15T18:00-03:00",
+    "2027-01-15T18:00:00Z",
+    "2028-02-29T09:30:15.250+05:30",
+  ];
+  const bad = [
+    "",
+    "P",
+    "PT",
+    "P1DT",
+    "P0D",
+    "PT0S",
+    "P1M",
+    "P1Y",
+    "P1W2D",
+    "P1.5D",
+    "7 days",
+    "2027-01-15",
+    "2027-01-15T18:00",
+    "2027-02-29T09:00Z",
+    "2027-13-01T09:00Z",
+    "2027-01-15T24:00Z",
+    "2027-01-15t18:00z",
+    "2027-01-15T18:00:00.Z",
+  ];
+  for (const text of good) assert.ok(isDeadline(text), text);
+  for (const text of bad) assert.ok(!isDeadline(text), text);
 });

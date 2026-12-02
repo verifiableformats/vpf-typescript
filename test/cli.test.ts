@@ -18,8 +18,9 @@ test("check passes a plan that may run", () => {
 test("check tells every problem and fails", () => {
   const run = vpf("check", "conformance/plans/several-problems.vpf.json");
   assert.equal(run.status, 1);
-  assert.ok(run.stdout.startsWith("conformance/plans/several-problems.vpf.json: 6 problems\n"), run.stdout);
-  assert.ok(run.stdout.includes("  step.id: Count: An id is not 1 to 24 small letters, digits or -, or is asked.\n"), run.stdout);
+  assert.ok(run.stdout.startsWith("conformance/plans/several-problems.vpf.json: 5 problems\n"), run.stdout);
+  const sentence = "An id is not 1 to 24 small letters, digits or -, or is asked or item.";
+  assert.ok(run.stdout.includes(`  step.id: Count: ${sentence}\n`), run.stdout);
 });
 
 test("check answers in JSON", () => {

@@ -1,6 +1,6 @@
 // A plan as a person reads it: for each step, what to do, who does it and what proves it.
 
-import { type Plan, type Proof, proofsOf } from "./types.js";
+import { type Plan, type Proof, type Step, proofsOf } from "./types.js";
 
 /** One proof, in words. */
 export interface ProofWords {
@@ -20,6 +20,10 @@ export interface StepWords {
   id: string;
   /** What to do. */
   what: string;
+  /** The answers it may give, when it offers choices; empty otherwise. */
+  choices: string[];
+  /** When it starts and whether it runs, one sentence each; empty when it simply follows the step before it. */
+  when: string[];
   /** Who does it, such as "An algorithm runs `make test`". */
   who: string;
   /** What proves it, one line per proof. */
@@ -35,6 +39,45 @@ const NONE = {
 
 const BEHIND = "If the command fails, an agent fixes what stands in the way, and the command runs again as the proof.";
 
+const UNITS: Record<string, string> = { W: "week", D: "day", H: "hour", M: "minute", S: "second" };
+
+/** Words in a list: "ana", "ana and bruno", "ana, bruno and carla"; or joined by another word. */
+function listed(list: string[], lastWith = "and"): string {
+  return list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} ${lastWith} ${list[list.length - 1]}`;
+}
+
+const idsOf = (ids: string | string[]): string[] => (Array.isArray(ids) ? ids : [ids]);
+
+/** A deadline, in words: "within 7 days", or "by 2027-01-15 18:00 (-03:00)". */
+export function deadlineWords(text: string): string {
+  if (text.startsWith("P")) {
+    const parts = [...text.replace("T", "").matchAll(/(\d+)([WDHMS])/g)]
+      .map((part) => [Number(part[1]), UNITS[part[2] ?? ""] ?? ""] as const)
+      .filter(([number]) => number > 0)
+      .map(([number, unit]) => `${number} ${unit}${number === 1 ? "" : "s"}`);
+    return `within ${listed(parts)}`;
+  }
+  const [date = "", time = ""] = text.split("T");
+  const zone = /(Z|[+-]\d{2}:\d{2})$/.exec(time)?.[1] ?? "";
+  return `by ${date} ${time.slice(0, 5)} (${zone === "Z" ? "UTC" : zone})`;
+}
+
+/** When a step starts and whether it runs, in words. */
+function whenWords(step: Step): string[] {
+  const said: string[] = [];
+  if (step.after !== undefined) {
+    said.push(step.after.length ? `After ${listed(step.after)}.` : "At the start of the run, beside the other steps.");
+  }
+  for (const [id, answer] of Object.entries(step.when ?? {})) said.push(`Only when ${id} answers “${answer}”.`);
+  if (step.for_each !== undefined && step.for_each.trim() !== "") {
+    said.push(`Once for each item of ${step.for_each}, all at the same time.`);
+  }
+  if (step.deadline !== undefined && step.deadline.trim() !== "") {
+    said.push(`It must be done ${deadlineWords(step.deadline)}.`);
+  }
+  return said;
+}
+
 function proofWords(proof: Proof): ProofWords {
   if (proof.by === "algorithm") {
     if (proof.run !== undefined) return { says: "A command must pass:", code: proof.run };
@@ -45,8 +88,10 @@ function proofWords(proof: Proof): ProofWords {
       ? { says: "Another agent must find this true:" }
       : { says: "Another agent must find this true:", quote: proof.check };
   }
-  if (proof.ask !== undefined && proof.ask.trim() !== "") return { says: "The person answers yes to:", quote: proof.ask };
-  return { says: "The person approves." };
+  // Any one of a group answers for all.
+  const who = proof.person === undefined ? "The person who asked" : listed(idsOf(proof.person), "or");
+  if (proof.ask !== undefined && proof.ask.trim() !== "") return { says: `${who} answers yes to:`, quote: proof.ask };
+  return { says: `${who} approves.` };
 }
 
 /** The steps of a plan, in words. */
@@ -55,13 +100,24 @@ export function words(plan: Plan): StepWords[] {
     const who = {
       agent: "An agent",
       algorithm: `An algorithm runs \`${step.run ?? ""}\``,
-      person: "A person",
+      person:
+        step.person === undefined
+          ? "The person who asked"
+          : `${listed(idsOf(step.person))}${idsOf(step.person).length > 1 ? ", together" : ""}`,
       plan: `Another plan: \`${step.plan ?? ""}\``,
     }[step.by];
     const proofs = proofsOf(step).map(proofWords);
     if (proofs.length === 0) proofs.push({ says: NONE[step.by] });
     if (step.on_fail === "agent") proofs.push({ says: BEHIND });
-    return { number: n + 1, id: step.id, what: step.do, who, proofs };
+    return {
+      number: n + 1,
+      id: step.id,
+      what: step.do,
+      choices: step.choices ?? [],
+      when: whenWords(step),
+      who,
+      proofs,
+    };
   });
 }
 
@@ -77,7 +133,12 @@ export function proofLine(proof: ProofWords): string {
 export function wordsText(plan: Plan): string {
   let text = `The wish: ${plan.wish}\n`;
   for (const step of words(plan)) {
-    text += `\nStep ${step.number} · ${step.id}\n  What to do:     ${step.what}\n  Who does it:    ${step.who}\n`;
+    text += `\nStep ${step.number} · ${step.id}\n  What to do:     ${step.what}\n`;
+    if (step.choices.length) text += `  Answers one of: ${step.choices.join(", ")}\n`;
+    step.when.forEach((when, i) => {
+      text += `  ${(i === 0 ? "When:" : "").padEnd(15)} ${when}\n`;
+    });
+    text += `  Who does it:    ${step.who}\n`;
     step.proofs.forEach((proof, i) => {
       const label = i === 0 ? "What proves it:" : "";
       text += `  ${label.padEnd(15)} ${proofLine(proof)}\n`;

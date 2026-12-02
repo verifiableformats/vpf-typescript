@@ -1,6 +1,6 @@
 // Read, check and show plans in the Verifiable Plan Format (VPF).
 
-export { check, describeProblem, type Problem, type Report } from "./check.js";
+export { check, describeProblem, isDeadline, waitedFor, type Problem, type Report } from "./check.js";
 export { REASONS, type Reason } from "./reasons.js";
 export {
   SCHEMA,
@@ -16,4 +16,4 @@ export {
   type Step,
   type Tool,
 } from "./types.js";
-export { proofLine, words, wordsText, type ProofWords, type StepWords } from "./words.js";
+export { deadlineWords, proofLine, words, wordsText, type ProofWords, type StepWords } from "./words.js";
