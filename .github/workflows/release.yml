@@ -1,0 +1,35 @@
+# Publishes @verifiableplanformat/vpf to npm when a release is published on GitHub, after the same checks as every
+# push, with provenance. npm trusts this workflow by Trusted Publishing, so no token is kept. The first publication
+# of the package needs a token: put it in the secret NPM_TOKEN of the release environment, and remove it after.
+name: release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The tag is the version of the package
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "the tag ${GITHUB_REF_NAME} is not v${version}"; exit 1; }
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm test
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
