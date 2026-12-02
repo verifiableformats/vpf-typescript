@@ -18,7 +18,7 @@ export type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 /** When a run starts. `{ on: "asked" }` when a plan has none. */
 export type Start =
   | { on: "asked" }
-  | { on: "schedule"; days: Day[]; time: string }
+  | { on: "schedule"; days?: Day[]; dates?: number[]; time: string }
   | { on: "every"; minutes: number }
   | { on: "files"; paths: string[] }
   | { on: "request" };

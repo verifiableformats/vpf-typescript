@@ -44,11 +44,13 @@ const TOOLS = ["read", "write", "commands", "internet", "screen"];
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const START: Record<string, string[]> = {
   asked: [],
-  schedule: ["days", "time"],
+  schedule: ["days", "dates", "time"],
   every: ["minutes"],
   files: ["paths"],
   request: [],
 };
+/** The fields of a start that it may leave out. */
+const START_OPTIONAL = ["days", "dates"];
 const NEED: Record<string, { required: string[]; optional: string[] }> = {
   files: { required: ["path"], optional: ["at_least"] },
   folder: { required: ["path"], optional: [] },
@@ -111,11 +113,12 @@ function shape(plan: unknown): string[] {
       only(start, ["on", ...fields], "start.");
       const tests: Record<string, Test> = {
         days: (v) => Array.isArray(v) && v.every(oneOf(DAYS)),
+        dates: (v) => Array.isArray(v) && v.every(Number.isInteger),
         time: isText,
         minutes: isCount,
         paths: isTexts,
       };
-      for (const key of fields) need(start, key, tests[key] ?? isText, "start.");
+      for (const key of fields) (START_OPTIONAL.includes(key) ? may : need)(start, key, tests[key] ?? isText, "start.");
     }
   }
   if (has(plan, "limits")) {
@@ -269,14 +272,18 @@ function orderProblems(plan: Plan, n: number, waited: Set<number>, add: (reason:
 }
 
 /** The texts of a step that may hold references: its work's, then its proofs'. */
+/** The ids of who does a step or a proof, as a list. */
+const idsOf = (ids: string | string[] | undefined): string[] =>
+  ids === undefined ? [] : typeof ids === "string" ? [ids] : ids;
+
 function texts(step: Step): { work: string[]; proofs: string[] } {
   const proofs: (string | undefined)[] = [];
   for (const proof of proofsOf(step)) {
-    proofs.push(proof.run, proof.check, proof.ask);
+    proofs.push(proof.run, proof.check, proof.ask, proof.agent, ...idsOf(proof.person));
     for (const item of proof.needs ?? []) proofs.push(item.path);
   }
   return {
-    work: [step.do, step.run].filter(isText),
+    work: [step.do, step.run, step.agent, ...idsOf(step.person)].filter(isText),
     proofs: proofs.filter(isText),
   };
 }
@@ -331,7 +338,9 @@ export function check(text: string): Report {
 
   const start = plan.start ?? { on: "asked" };
   if (start.on === "schedule") {
-    if (start.days.length === 0) add(null, "start.days");
+    const dates = start.dates ?? [];
+    if ((start.days ?? []).length + dates.length === 0) add(null, "start.days");
+    if (dates.some((d) => d < 1 || d > 31) || new Set(dates).size !== dates.length) add(null, "start.dates");
     if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(start.time)) add(null, "start.time");
   }
   if (start.on === "every" && start.minutes === 0) add(null, "start.minutes");
