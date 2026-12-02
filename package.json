@@ -17,7 +17,7 @@
     }
   },
   "bin": {
-    "vpf": "./dist/cli.js"
+    "vpf": "dist/cli.js"
   },
   "files": ["dist"],
   "engines": {
