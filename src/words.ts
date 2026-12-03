@@ -106,7 +106,11 @@ export function words(plan: Plan): StepWords[] {
           : `${listed(idsOf(step.person))}${idsOf(step.person).length > 1 ? ", together" : ""}`,
       plan: `Another plan: \`${step.plan ?? ""}\``,
     }[step.by];
-    const proofs = proofsOf(step).map(proofWords);
+    const proofs = proofsOf(step).flatMap((proof) =>
+      proof.back_to !== undefined && proof.back_to.length > 0
+        ? [proofWords(proof), { says: `If it refuses, the work may go back to ${listed(proof.back_to, "or")}.` }]
+        : [proofWords(proof)],
+    );
     if (proofs.length === 0) proofs.push({ says: NONE[step.by] });
     if (step.on_fail === "agent") proofs.push({ says: BEHIND });
     return {

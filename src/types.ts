@@ -60,6 +60,8 @@ export interface Proof {
   ask?: string;
   /** For a person: the person or the group asked, where any one answers for all. The person who asked when absent. */
   person?: string | string[];
+  /** Earlier steps a refusal may send the work back to. */
+  back_to?: string[];
 }
 
 /** One step of a plan. */

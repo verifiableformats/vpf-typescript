@@ -62,7 +62,7 @@ const STEP_FIELDS = [
   "id", "do", "by", "proof", "after", "deadline", "choices", "when", "for_each",
   "run", "on_fail", "agent", "model", "tools", "person", "plan",
 ];
-const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "ask", "person"];
+const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "ask", "person", "back_to"];
 const PROOF_KIND_FIELDS: Record<string, string[]> = {
   algorithm: ["run", "needs"],
   agent: ["check", "agent", "model"],
@@ -160,6 +160,7 @@ function shape(plan: unknown): string[] {
       need(item, "by", oneOf(PROVER), `${where}proof.`);
       for (const key of ["run", "check", "agent", "model", "ask"]) may(item, key, isText, `${where}proof.`);
       may(item, "person", isIds, `${where}proof.`);
+      may(item, "back_to", isTexts, `${where}proof.`);
       if (!has(item, "needs")) continue;
       const needs = item["needs"];
       if (!Array.isArray(needs)) {
@@ -269,6 +270,13 @@ function orderProblems(plan: Plan, n: number, waited: Set<number>, add: (reason:
     if (!fits) add("step.when");
   }
   if (step.for_each !== undefined && !waited.has(ids.indexOf(step.for_each))) add("step.for_each");
+  for (const back of proofsOf(step).map((proof) => proof.back_to)) {
+    if (back === undefined) continue;
+    const waits = back.every((name) => waited.has(ids.indexOf(name)));
+    if (back.length === 0 || new Set(back).size !== back.length || !waits || step.for_each !== undefined) {
+      add("proof.back_to");
+    }
+  }
 }
 
 /** The texts of a step that may hold references: its work's, then its proofs'. */
@@ -290,7 +298,8 @@ function texts(step: Step): { work: string[]; proofs: string[] } {
 
 function proofProblems(step: Step, proof: Proof, add: (reason: Reason, detail?: string) => void): void {
   const fields = PROOF_KIND_FIELDS[proof.by] ?? [];
-  if (PROOF_FIELDS.some((key) => key !== "by" && has(proof, key) && !fields.includes(key))) add("proof.fields");
+  const stray = (key: string): boolean => key !== "by" && key !== "back_to" && has(proof, key) && !fields.includes(key);
+  if (PROOF_FIELDS.some(stray)) add("proof.fields");
   if (proof.by === "person" && proof.person !== undefined && !goodIds(proof.person)) add("proof.person");
   if (proof.by === "algorithm") {
     const byCommand = has(proof, "run");
