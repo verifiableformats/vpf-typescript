@@ -59,7 +59,7 @@ const NEED: Record<string, { required: string[]; optional: string[] }> = {
   repository: { required: ["path"], optional: ["branch"] },
 };
 const STEP_FIELDS = [
-  "id", "do", "by", "proof", "after", "deadline", "choices", "when", "for_each",
+  "id", "do", "by", "proof", "after", "deadline", "not_before", "choices", "when", "for_each",
   "run", "on_fail", "agent", "model", "tools", "person", "plan",
 ];
 const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "ask", "person", "back_to"];
@@ -144,7 +144,7 @@ function shape(plan: unknown): string[] {
     need(step, "id", isText, where);
     need(step, "do", isText, where);
     need(step, "by", oneOf(BY), where);
-    for (const key of ["run", "agent", "model", "plan", "deadline", "for_each"]) may(step, key, isText, where);
+    for (const key of ["run", "agent", "model", "plan", "deadline", "not_before", "for_each"]) may(step, key, isText, where);
     for (const key of ["after", "choices"]) may(step, key, isTexts, where);
     may(step, "when", isAnswers, where);
     may(step, "person", isIds, where);
@@ -194,6 +194,18 @@ function inside(path: string): boolean {
   if (blank(path)) return false;
   if (path.startsWith("/") || path.startsWith("\\") || /^[A-Za-z]:/.test(path)) return false;
   return !path.split(/[\\/]/).includes("..");
+}
+
+/** The moment a date and time names, in seconds since 1970 in UTC, or undefined for another text. */
+function instant(text: string): number | undefined {
+  if (text.startsWith("P") || !isDeadline(text)) return undefined;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(text);
+  if (!parts) return undefined;
+  const [year, month, day, hour, minute, second, offsetHour, offsetMinute] = [1, 2, 3, 4, 5, 6, 8, 9].map((at) =>
+    Number(parts[at] ?? 0),
+  );
+  const offset = (parts[7] === "-" ? -1 : 1) * (offsetHour! * 3600 + offsetMinute! * 60);
+  return Date.UTC(year!, month! - 1, day!, hour!, minute!, second!) / 1000 - offset;
 }
 
 /** Whether a text is a deadline: a date and time with its offset, or a duration above zero. */
@@ -257,6 +269,12 @@ function orderProblems(plan: Plan, n: number, waited: Set<number>, add: (reason:
     }
   }
   if (step.deadline !== undefined && !isDeadline(step.deadline)) add("step.deadline");
+  if (step.not_before !== undefined) {
+    const soonest = instant(step.not_before);
+    const deadline = step.deadline === undefined ? undefined : instant(step.deadline);
+    const late = soonest !== undefined && deadline !== undefined && soonest >= deadline;
+    if (!isDeadline(step.not_before) || late) add("step.not_before");
+  }
   const choices = step.choices;
   const twice = (list: string[]): boolean => new Set(list).size !== list.length;
   if (choices !== undefined && (choices.length < 2 || choices.some(blank) || twice(choices))) add("step.choices");

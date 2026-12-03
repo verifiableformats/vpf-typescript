@@ -50,20 +50,34 @@ const idsOf = (ids: string | string[]): string[] => (Array.isArray(ids) ? ids : 
 
 /** A deadline, in words: "within 7 days", or "by 2027-01-15 18:00 (-03:00)". */
 export function deadlineWords(text: string): string {
+  return `${text.startsWith("P") ? "within" : "by"} ${timeWords(text)}`;
+}
+
+/**
+ * The soonest a step may start, in words: "Not before 7 days after slab.", or "Not before 2027-03-10 08:00 (-03:00).".
+ * `waits` are the steps it waits for first, as written.
+ */
+function notBeforeWords(text: string, waits: string[]): string {
+  if (!text.startsWith("P")) return `Not before ${timeWords(text)}.`;
+  return `Not before ${timeWords(text)} after ${waits.length ? listed(waits) : "the run starts"}.`;
+}
+
+/** A duration in words, "7 days", or a date and time, "2027-01-15 18:00 (-03:00)". */
+function timeWords(text: string): string {
   if (text.startsWith("P")) {
     const parts = [...text.replace("T", "").matchAll(/(\d+)([WDHMS])/g)]
       .map((part) => [Number(part[1]), UNITS[part[2] ?? ""] ?? ""] as const)
       .filter(([number]) => number > 0)
       .map(([number, unit]) => `${number} ${unit}${number === 1 ? "" : "s"}`);
-    return `within ${listed(parts)}`;
+    return listed(parts);
   }
   const [date = "", time = ""] = text.split("T");
   const zone = /(Z|[+-]\d{2}:\d{2})$/.exec(time)?.[1] ?? "";
-  return `by ${date} ${time.slice(0, 5)} (${zone === "Z" ? "UTC" : zone})`;
+  return `${date} ${time.slice(0, 5)} (${zone === "Z" ? "UTC" : zone})`;
 }
 
 /** When a step starts and whether it runs, in words. */
-function whenWords(step: Step): string[] {
+function whenWords(step: Step, waits: string[]): string[] {
   const said: string[] = [];
   if (step.after !== undefined) {
     said.push(step.after.length ? `After ${listed(step.after)}.` : "At the start of the run, beside the other steps.");
@@ -72,6 +86,7 @@ function whenWords(step: Step): string[] {
   if (step.for_each !== undefined && step.for_each.trim() !== "") {
     said.push(`Once for each item of ${step.for_each}, all at the same time.`);
   }
+  if (step.not_before !== undefined && step.not_before.trim() !== "") said.push(notBeforeWords(step.not_before, waits));
   if (step.deadline !== undefined && step.deadline.trim() !== "") {
     said.push(`It must be done ${deadlineWords(step.deadline)}.`);
   }
@@ -118,7 +133,7 @@ export function words(plan: Plan): StepWords[] {
       id: step.id,
       what: step.do,
       choices: step.choices ?? [],
-      when: whenWords(step),
+      when: whenWords(step, step.after ?? (n > 0 ? [plan.steps[n - 1]!.id] : [])),
       who,
       proofs,
     };

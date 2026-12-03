@@ -78,6 +78,8 @@ export interface Step {
   after?: string[];
   /** When it must be done: a date and time with its offset, or a duration from its start. */
   deadline?: string;
+  /** The soonest it may start: a date and time with its offset, or a wait after the steps it waits for. */
+  not_before?: string;
   /** The answers it may give, one of which it gives. */
   choices?: string[];
   /** The one answer of an earlier step it is done for, as `{ step: "answer" }`. */
