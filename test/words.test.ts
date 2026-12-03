@@ -106,3 +106,28 @@ test("deadlines read in words", () => {
   assert.equal(deadlineWords("PT1H30M"), "within 1 hour and 30 minutes");
   assert.equal(deadlineWords("2027-01-15T18:00:00Z"), "by 2027-01-15 18:00 (UTC)");
 });
+
+test("a proof that sends work back says where", () => {
+  const report = check(`{
+    "$schema": "vpf/1.1",
+    "wish": "A report",
+    "steps": [
+      { "id": "a", "do": "Write a.md.", "by": "person", "after": [] },
+      { "id": "b", "do": "Write b.md.", "by": "person", "after": [] },
+      { "id": "c", "do": "Write c.md.", "by": "person", "after": [] },
+      { "id": "report", "do": "Join the parts in report.md.", "by": "algorithm", "run": "cat a.md b.md > report.md",
+        "after": ["a", "b"], "proof": { "by": "person", "person": "editor", "ask": "Right?", "back_to": ["a", "b"] } }
+    ]
+  }`);
+  assert.equal(report.problems.length, 0);
+  assert.ok(report.plan);
+  assert.ok(
+    wordsText(report.plan).endsWith(`Step 4 · report
+  What to do:     Join the parts in report.md.
+  When:           After a and b.
+  Who does it:    An algorithm runs \`cat a.md b.md > report.md\`
+  What proves it: editor answers yes to: “Right?”
+                  If it refuses, the work may go back to a or b.
+`),
+  );
+});
