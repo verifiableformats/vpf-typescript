@@ -74,7 +74,7 @@ function main(args: string[]): number {
   }
   if (command === "show" && rest.length === 1 && rest[0] !== undefined) return show(rest[0]);
   if (command === "--version" || command === "-V") {
-    process.stdout.write("vpf 0.2.1\n");
+    process.stdout.write("vpf 0.3.0\n");
     return 0;
   }
   if (command === "--help" || command === "-h") {
