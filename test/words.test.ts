@@ -131,3 +131,26 @@ test("a proof that sends work back says where", () => {
 `),
   );
 });
+
+test("a step that waits says from when", () => {
+  const report = check(`{
+    "$schema": "vpf/1.1",
+    "wish": "A wall",
+    "steps": [
+      { "id": "slab", "do": "Pour the slab.", "by": "person" },
+      { "id": "walls", "do": "Raise the walls.", "by": "person", "not_before": "P7D", "deadline": "P15D" },
+      { "id": "roof", "do": "Put on the roof.", "by": "person", "after": [], "not_before": "PT2H" },
+      { "id": "paint", "do": "Paint.", "by": "person", "not_before": "2027-04-01T07:00-03:00" }
+    ]
+  }`);
+  assert.equal(report.problems.length, 0);
+  assert.ok(report.plan);
+  const shown = wordsText(report.plan);
+  for (const line of [
+    "  When:           Not before 7 days after slab.\n                  It must be done within 15 days.\n",
+    "  When:           At the start of the run, beside the other steps.\n                  Not before 2 hours after the run starts.\n",
+    "  When:           Not before 2027-04-01 07:00 (-03:00).\n",
+  ]) {
+    assert.ok(shown.includes(line), `${line}\n${shown}`);
+  }
+});
