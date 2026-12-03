@@ -56,6 +56,8 @@ export interface Proof {
   agent?: string;
   /** For an agent: the model it uses. */
   model?: string;
+  /** For an agent: the only kinds of tools it may use, of `read` and `internet`. `read` alone when absent. */
+  tools?: Tool[];
   /** For a person: what they are asked. */
   ask?: string;
   /** For a person: the person or the group asked, where any one answers for all. The person who asked when absent. */
@@ -100,6 +102,8 @@ export interface Step {
   person?: string | string[];
   /** For a plan: the other plan's name. */
   plan?: string;
+  /** For a plan: what it is asked, its `{{asked}}`. The step's `do` when absent. */
+  asked?: string;
 }
 
 /** A plan: a wish, and the steps that get there. */

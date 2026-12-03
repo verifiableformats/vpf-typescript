@@ -60,12 +60,12 @@ const NEED: Record<string, { required: string[]; optional: string[] }> = {
 };
 const STEP_FIELDS = [
   "id", "do", "by", "proof", "after", "deadline", "not_before", "choices", "when", "for_each",
-  "run", "on_fail", "agent", "model", "tools", "person", "plan",
+  "run", "on_fail", "agent", "model", "tools", "person", "plan", "asked",
 ];
-const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "ask", "person", "back_to"];
+const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "tools", "ask", "person", "back_to"];
 const PROOF_KIND_FIELDS: Record<string, string[]> = {
   algorithm: ["run", "needs"],
-  agent: ["check", "agent", "model"],
+  agent: ["check", "agent", "model", "tools"],
   person: ["ask", "person"],
 };
 
@@ -144,7 +144,9 @@ function shape(plan: unknown): string[] {
     need(step, "id", isText, where);
     need(step, "do", isText, where);
     need(step, "by", oneOf(BY), where);
-    for (const key of ["run", "agent", "model", "plan", "deadline", "not_before", "for_each"]) may(step, key, isText, where);
+    for (const key of ["run", "agent", "model", "plan", "asked", "deadline", "not_before", "for_each"]) {
+      may(step, key, isText, where);
+    }
     for (const key of ["after", "choices"]) may(step, key, isTexts, where);
     may(step, "when", isAnswers, where);
     may(step, "person", isIds, where);
@@ -160,6 +162,7 @@ function shape(plan: unknown): string[] {
       need(item, "by", oneOf(PROVER), `${where}proof.`);
       for (const key of ["run", "check", "agent", "model", "ask"]) may(item, key, isText, `${where}proof.`);
       may(item, "person", isIds, `${where}proof.`);
+      may(item, "tools", (v) => Array.isArray(v) && v.every(oneOf(TOOLS)), `${where}proof.`);
       may(item, "back_to", isTexts, `${where}proof.`);
       if (!has(item, "needs")) continue;
       const needs = item["needs"];
@@ -309,7 +312,7 @@ function texts(step: Step): { work: string[]; proofs: string[] } {
     for (const item of proof.needs ?? []) proofs.push(item.path);
   }
   return {
-    work: [step.do, step.run, step.agent, ...idsOf(step.person)].filter(isText),
+    work: [step.do, step.asked, step.run, step.agent, ...idsOf(step.person)].filter(isText),
     proofs: proofs.filter(isText),
   };
 }
@@ -333,6 +336,7 @@ function proofProblems(step: Step, proof: Proof, add: (reason: Reason, detail?: 
   if (proof.by === "agent") {
     if (blank(proof.check)) add("proof.agent");
     if (has(proof, "agent") && has(step, "agent") && proof.agent === step.agent) add("proof.same_agent");
+    if ((proof.tools ?? []).some((tool) => tool !== "read" && tool !== "internet")) add("proof.tools");
   }
 }
 
@@ -389,7 +393,8 @@ export function check(text: string): Report {
     seen.add(step.id);
     if (blank(step.do)) problem("step.do");
     if (step.by === "algorithm" ? blank(step.run) : has(step, "run")) problem("step.run");
-    if (step.by === "plan" ? blank(step.plan) : has(step, "plan")) problem("step.plan");
+    const asksBlank = has(step, "asked") && blank(step.asked);
+    if (step.by === "plan" ? blank(step.plan) || asksBlank : has(step, "plan") || has(step, "asked")) problem("step.plan");
     if (step.by !== "agent" && (has(step, "agent") || has(step, "model") || has(step, "tools"))) problem("step.agent");
     if (has(step, "on_fail") && step.by !== "algorithm") problem("step.on_fail");
     if (step.person !== undefined && (step.by !== "person" || !goodIds(step.person))) problem("step.person");

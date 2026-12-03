@@ -99,9 +99,10 @@ function proofWords(proof: Proof): ProofWords {
     return { says: "These must be there:", code: (proof.needs ?? []).map((need) => need.path).join(", ") };
   }
   if (proof.by === "agent") {
-    return proof.check === undefined
-      ? { says: "Another agent must find this true:" }
-      : { says: "Another agent must find this true:", quote: proof.check };
+    const says = (proof.tools ?? []).includes("internet")
+      ? "Another agent, which may read the web, must find this true:"
+      : "Another agent must find this true:";
+    return proof.check === undefined ? { says } : { says, quote: proof.check };
   }
   // Any one of a group answers for all.
   const who = proof.person === undefined ? "The person who asked" : listed(idsOf(proof.person), "or");
@@ -119,7 +120,9 @@ export function words(plan: Plan): StepWords[] {
         step.person === undefined
           ? "The person who asked"
           : `${listed(idsOf(step.person))}${idsOf(step.person).length > 1 ? ", together" : ""}`,
-      plan: `Another plan: \`${step.plan ?? ""}\``,
+      plan: `Another plan: \`${step.plan ?? ""}\`${
+        step.asked !== undefined && step.asked.trim() !== "" ? `, asked “${step.asked}”` : ""
+      }`,
     }[step.by];
     const proofs = proofsOf(step).flatMap((proof) =>
       proof.back_to !== undefined && proof.back_to.length > 0
