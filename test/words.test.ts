@@ -154,3 +154,25 @@ test("a step that waits says from when", () => {
     assert.ok(shown.includes(line), `${line}\n${shown}`);
   }
 });
+
+test("a plan's step says what it asks and a judge says it reads the web", () => {
+  const report = check(`{
+    "$schema": "vpf/1.1",
+    "wish": "A new colleague with accounts",
+    "steps": [
+      { "id": "pick", "do": "Name the one to hire.", "by": "person" },
+      { "id": "accounts", "do": "Open the accounts of {{pick}}.", "by": "plan", "plan": "onboarding", "asked": "{{pick}}" },
+      { "id": "brief", "do": "Write brief.md.", "by": "agent",
+        "proof": { "by": "agent", "check": "Its sources say it.", "tools": ["read", "internet"] } }
+    ]
+  }`);
+  assert.deepEqual(report.problems, []);
+  assert.ok(report.plan);
+  const shown = wordsText(report.plan);
+  for (const line of [
+    "  Who does it:    Another plan: `onboarding`, asked “{{pick}}”\n",
+    "  What proves it: Another agent, which may read the web, must find this true: “Its sources say it.”\n",
+  ]) {
+    assert.ok(shown.includes(line), `${line}\n${shown}`);
+  }
+});
