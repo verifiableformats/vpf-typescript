@@ -7,6 +7,7 @@ export {
   proofsOf,
   type By,
   type Day,
+  type Json,
   type Limits,
   type Need,
   type Plan,

@@ -49,6 +49,19 @@ function listed(list: string[], lastWith = "and"): string {
 const idsOf = (ids: string | string[]): string[] => (Array.isArray(ids) ? ids : [ids]);
 
 /** A deadline, in words: "within 7 days", or "by 2027-01-15 18:00 (-03:00)". */
+/** What a plan's step asks, in words: ", asked “...”", with named values by name; empty when it asks nothing. */
+function askedWords(asked: Step["asked"]): string {
+  if (asked === undefined) return "";
+  if (typeof asked === "string") return asked.trim() === "" ? "" : `, asked “${asked}”`;
+  const said = Object.keys(asked)
+    .sort()
+    .map((name) => {
+      const value = asked[name];
+      return `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
+    });
+  return `, asked “${said.join(", ")}”`;
+}
+
 export function deadlineWords(text: string): string {
   return `${text.startsWith("P") ? "within" : "by"} ${timeWords(text)}`;
 }
@@ -84,7 +97,7 @@ function whenWords(step: Step, waits: string[]): string[] {
   }
   for (const [id, answer] of Object.entries(step.when ?? {})) said.push(`Only when ${id} answers “${answer}”.`);
   if (step.for_each !== undefined && step.for_each.trim() !== "") {
-    said.push(`Once for each item of ${step.for_each}, all at the same time.`);
+    said.push(`Once for each item of ${step.for_each}, ${step.one_by_one === true ? "one after the other" : "all at the same time"}.`);
   }
   if (step.not_before !== undefined && step.not_before.trim() !== "") said.push(notBeforeWords(step.not_before, waits));
   if (step.deadline !== undefined && step.deadline.trim() !== "") {
@@ -121,7 +134,7 @@ export function words(plan: Plan): StepWords[] {
           ? "The person who asked"
           : `${listed(idsOf(step.person))}${idsOf(step.person).length > 1 ? ", together" : ""}`,
       plan: `Another plan: \`${step.plan ?? ""}\`${
-        step.asked !== undefined && step.asked.trim() !== "" ? `, asked “${step.asked}”` : ""
+        askedWords(step.asked)
       }`,
     }[step.by];
     const proofs = proofsOf(step).flatMap((proof) =>

@@ -59,7 +59,7 @@ const NEED: Record<string, { required: string[]; optional: string[] }> = {
   repository: { required: ["path"], optional: ["branch"] },
 };
 const STEP_FIELDS = [
-  "id", "do", "by", "proof", "after", "deadline", "not_before", "choices", "when", "for_each",
+  "id", "do", "by", "proof", "after", "deadline", "not_before", "choices", "when", "for_each", "one_by_one",
   "run", "on_fail", "agent", "model", "tools", "person", "plan", "asked",
 ];
 const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "tools", "ask", "person", "back_to"];
@@ -146,9 +146,11 @@ function shape(plan: unknown): string[] {
     need(step, "id", isText, where);
     need(step, "do", isText, where);
     need(step, "by", oneOf(BY), where);
-    for (const key of ["run", "agent", "model", "plan", "asked", "deadline", "not_before", "for_each"]) {
+    for (const key of ["run", "agent", "model", "plan", "deadline", "not_before", "for_each"]) {
       may(step, key, isText, where);
     }
+    may(step, "asked", (v) => isText(v) || isObject(v), where);
+    may(step, "one_by_one", (v) => typeof v === "boolean", where);
     for (const key of ["after", "choices"]) may(step, key, isTexts, where);
     may(step, "when", isAnswers, where);
     may(step, "person", isIds, where);
@@ -293,6 +295,7 @@ function orderProblems(plan: Plan, n: number, waited: Set<number>, add: (reason:
     if (!fits) add("step.when");
   }
   if (step.for_each !== undefined && !waited.has(ids.indexOf(step.for_each))) add("step.for_each");
+  if (step.one_by_one !== undefined && step.for_each === undefined) add("step.one_by_one");
   for (const back of proofsOf(step).map((proof) => proof.back_to)) {
     if (back === undefined) continue;
     const waits = back.every((name) => waited.has(ids.indexOf(name)));
@@ -307,6 +310,22 @@ function orderProblems(plan: Plan, n: number, waited: Set<number>, add: (reason:
 const idsOf = (ids: string | string[] | undefined): string[] =>
   ids === undefined ? [] : typeof ids === "string" ? [ids] : ids;
 
+/** Every text inside a JSON value: itself, or the texts of its items and fields, however deep. */
+function textsIn(value: unknown): string[] {
+  if (isText(value)) return [value];
+  if (Array.isArray(value)) return value.flatMap(textsIn);
+  if (isObject(value)) return Object.values(value).flatMap(textsIn);
+  return [];
+}
+
+/** Whether what a plan's step asks says nothing: a blank text, an object with no field, or a blank name. */
+function asksNothing(asked: Step["asked"]): boolean {
+  if (asked === undefined) return false;
+  if (typeof asked === "string") return blank(asked);
+  const names = Object.keys(asked);
+  return names.length === 0 || names.some(blank);
+}
+
 function texts(step: Step): { work: string[]; proofs: string[] } {
   const proofs: (string | undefined)[] = [];
   for (const proof of proofsOf(step)) {
@@ -314,7 +333,7 @@ function texts(step: Step): { work: string[]; proofs: string[] } {
     for (const item of proof.needs ?? []) proofs.push(item.path);
   }
   return {
-    work: [step.do, step.asked, step.run, step.agent, ...idsOf(step.person)].filter(isText),
+    work: [step.do, ...textsIn(step.asked), step.run, step.agent, ...idsOf(step.person)].filter(isText),
     proofs: proofs.filter(isText),
   };
 }
@@ -401,7 +420,7 @@ export function check(text: string): Report {
     seen.add(step.id);
     if (blank(step.do)) problem("step.do");
     if (step.by === "algorithm" ? blank(step.run) : has(step, "run")) problem("step.run");
-    const asksBlank = has(step, "asked") && blank(step.asked);
+    const asksBlank = asksNothing(step.asked);
     if (step.by === "plan" ? blank(step.plan) || asksBlank : has(step, "plan") || has(step, "asked")) problem("step.plan");
     if (step.by !== "agent" && (has(step, "agent") || has(step, "model") || has(step, "tools"))) problem("step.agent");
     if (has(step, "on_fail") && step.by !== "algorithm") problem("step.on_fail");

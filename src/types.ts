@@ -12,6 +12,9 @@ export type Prover = "algorithm" | "agent" | "person";
 /** A kind of tools an agent may use. */
 export type Tool = "read" | "write" | "commands" | "internet" | "screen";
 
+/** A JSON value. */
+export type Json = string | number | boolean | null | Json[] | { [name: string]: Json };
+
 /** A day of the week. */
 export type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
@@ -98,6 +101,8 @@ export interface Step {
   when?: Record<string, string>;
   /** The earlier step for each item of whose answer it is done. */
   for_each?: string;
+  /** With `for_each`, `true` does the items one after the other. */
+  one_by_one?: boolean;
   /** For an algorithm: the command line. */
   run?: string;
   /** For an algorithm: an agent behind the command. */
@@ -112,8 +117,8 @@ export interface Step {
   person?: string | string[];
   /** For a plan: the other plan's name. */
   plan?: string;
-  /** For a plan: what it is asked, its `{{asked}}`. The step's `do` when absent. */
-  asked?: string;
+  /** For a plan: what it is asked, its `{{asked}}`: a text, or named values read as `{{asked.name}}`. The step's `do` when absent. */
+  asked?: string | { [name: string]: Json };
 }
 
 /** A plan: a wish, and the steps that get there. */
