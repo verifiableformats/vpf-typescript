@@ -59,10 +59,10 @@ const NEED: Record<string, { required: string[]; optional: string[] }> = {
   repository: { required: ["path"], optional: ["branch"] },
 };
 const STEP_FIELDS = [
-  "id", "do", "by", "proof", "after", "deadline", "not_before", "choices", "when", "for_each", "one_by_one",
+  "id", "do", "by", "proof", "after", "deadline", "not_before", "choices", "when", "for_each", "one_by_one", "irreversible",
   "run", "on_fail", "agent", "model", "tools", "person", "plan", "asked",
 ];
-const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "tools", "ask", "person", "back_to"];
+const PROOF_FIELDS = ["by", "run", "needs", "check", "agent", "model", "tools", "ask", "person", "back_to", "when"];
 const PROOF_KIND_FIELDS: Record<string, string[]> = {
   algorithm: ["run", "needs"],
   agent: ["check", "agent", "model", "tools"],
@@ -151,6 +151,7 @@ function shape(plan: unknown): string[] {
     }
     may(step, "asked", (v) => isText(v) || isObject(v), where);
     may(step, "one_by_one", (v) => typeof v === "boolean", where);
+    may(step, "irreversible", (v) => typeof v === "boolean", where);
     for (const key of ["after", "choices"]) may(step, key, isTexts, where);
     may(step, "when", isAnswers, where);
     may(step, "person", isIds, where);
@@ -168,6 +169,7 @@ function shape(plan: unknown): string[] {
       may(item, "person", isIds, `${where}proof.`);
       may(item, "tools", (v) => Array.isArray(v) && v.every(oneOf(TOOLS)), `${where}proof.`);
       may(item, "back_to", isTexts, `${where}proof.`);
+      may(item, "when", isAnswers, `${where}proof.`);
       if (!has(item, "needs")) continue;
       const needs = item["needs"];
       if (!Array.isArray(needs)) {
@@ -285,20 +287,23 @@ function orderProblems(plan: Plan, n: number, waited: Set<number>, add: (reason:
   const choices = step.choices;
   const twice = (list: string[]): boolean => new Set(list).size !== list.length;
   if (choices !== undefined && (choices.length < 2 || choices.some(blank) || twice(choices))) add("step.choices");
-  if (step.when !== undefined) {
-    const entries = Object.entries(step.when);
+  // Whether `when` is one answer of a step this step waits for, or of this step for a proof, that has that choice.
+  const forOneAnswer = (when: Record<string, string>, own: boolean): boolean => {
+    const entries = Object.entries(when);
     const [name, answer] = entries[0] ?? ["", ""];
     const at = ids.indexOf(name);
-    const asked = plan.steps[at];
-    const offered = asked?.choices ?? [];
-    const fits = entries.length === 1 && waited.has(at) && offered.includes(answer);
-    if (!fits) add("step.when");
+    const offered = plan.steps[at]?.choices ?? [];
+    return entries.length === 1 && (waited.has(at) || (own && at === n)) && offered.includes(answer);
+  };
+  if (step.when !== undefined && !forOneAnswer(step.when, false)) add("step.when");
+  for (const proof of proofsOf(step)) {
+    if (proof.when !== undefined && !forOneAnswer(proof.when, true)) add("proof.when");
   }
   if (step.for_each !== undefined && !waited.has(ids.indexOf(step.for_each))) add("step.for_each");
   if (step.one_by_one !== undefined && step.for_each === undefined) add("step.one_by_one");
   for (const back of proofsOf(step).map((proof) => proof.back_to)) {
     if (back === undefined) continue;
-    const waits = back.every((name) => waited.has(ids.indexOf(name)));
+    const waits = back.every((name) => waited.has(ids.indexOf(name)) && plan.steps[ids.indexOf(name)]?.irreversible !== true);
     if (back.length === 0 || new Set(back).size !== back.length || !waits || step.for_each !== undefined) {
       add("proof.back_to");
     }
@@ -340,7 +345,8 @@ function texts(step: Step): { work: string[]; proofs: string[] } {
 
 function proofProblems(step: Step, proof: Proof, add: (reason: Reason, detail?: string) => void): void {
   const fields = PROOF_KIND_FIELDS[proof.by] ?? [];
-  const stray = (key: string): boolean => key !== "by" && key !== "back_to" && has(proof, key) && !fields.includes(key);
+  const stray = (key: string): boolean =>
+    !["by", "back_to", "when"].includes(key) && has(proof, key) && !fields.includes(key);
   if (PROOF_FIELDS.some(stray)) add("proof.fields");
   if (proof.by === "person" && proof.person !== undefined && !goodIds(proof.person)) add("proof.person");
   if (proof.by === "algorithm") {
@@ -428,7 +434,7 @@ export function check(text: string): Report {
     orderProblems(plan, n, waited[n] ?? new Set(), problem);
 
     const proofs = proofsOf(step);
-    if (step.by === "agent" && proofs.length === 0) problem("proof.missing");
+    if (step.by === "agent" && proofs.every((proof) => proof.when !== undefined)) problem("proof.missing");
     if (proofs.length > 8) problem("proof.count");
     for (const proof of proofs) proofProblems(step, proof, problem);
   });

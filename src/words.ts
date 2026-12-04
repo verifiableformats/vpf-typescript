@@ -103,6 +103,7 @@ function whenWords(step: Step, waits: string[]): string[] {
   if (step.deadline !== undefined && step.deadline.trim() !== "") {
     said.push(`It must be done ${deadlineWords(step.deadline)}.`);
   }
+  if (step.irreversible === true) said.push("It cannot be undone: the person who asked approves before it starts.");
   return said;
 }
 
@@ -137,11 +138,13 @@ export function words(plan: Plan): StepWords[] {
         askedWords(step.asked)
       }`,
     }[step.by];
-    const proofs = proofsOf(step).flatMap((proof) =>
-      proof.back_to !== undefined && proof.back_to.length > 0
-        ? [proofWords(proof), { says: `If it refuses, the work may go back to ${listed(proof.back_to, "or")}.` }]
-        : [proofWords(proof)],
-    );
+    const proofs = proofsOf(step).flatMap((proof) => [
+      proofWords(proof),
+      ...Object.entries(proof.when ?? {}).map(([id, answer]) => ({ says: `Only when ${id} answers “${answer}”.` })),
+      ...(proof.back_to !== undefined && proof.back_to.length > 0
+        ? [{ says: `If it refuses, the work may go back to ${listed(proof.back_to, "or")}.` }]
+        : []),
+    ]);
     if (proofs.length === 0) proofs.push({ says: NONE[step.by] });
     if (step.on_fail === "agent") proofs.push({ says: BEHIND });
     return {

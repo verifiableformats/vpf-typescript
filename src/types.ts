@@ -77,6 +77,8 @@ export interface Proof {
   person?: string | string[];
   /** Earlier steps a refusal may send the work back to. */
   back_to?: string[];
+  /** The one answer of its own step, or of a step its step waits for, it is asked for, as `{ step: "answer" }`. */
+  when?: Record<string, string>;
 }
 
 /** One step of a plan. */
@@ -103,6 +105,8 @@ export interface Step {
   for_each?: string;
   /** With `for_each`, `true` does the items one after the other. */
   one_by_one?: boolean;
+  /** `true` when its work cannot be undone: the person approves before it starts. */
+  irreversible?: boolean;
   /** For an algorithm: the command line. */
   run?: string;
   /** For an algorithm: an agent behind the command. */
