@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { check, describeProblem, isDeadline } from "../src/index.js";
+import { check, describeProblem, isDeadline, wordsText } from "../src/index.js";
 
 test("a file that is not JSON is not a plan", () => {
   const report = check("{ nope");
@@ -89,4 +89,32 @@ test("a start keeps the dates from and until which runs start", () => {
   assert.equal(report.mayRun, true);
   assert.equal(report.plan?.start?.from, "2027-01-15T00:00-03:00");
   assert.equal(report.plan?.start?.until, "2027-06-30T23:59-03:00");
+});
+
+test("a plan's step asks with named texts, and a step does its items one after the other", () => {
+  const report = check(
+    JSON.stringify({
+      $schema: "vpf/1.1",
+      wish: "Every round built",
+      steps: [
+        { id: "pieces", do: "List the pieces, one per line.", by: "algorithm", run: "cat pieces.txt" },
+        {
+          id: "rounds",
+          do: "Build the round {{item}}.",
+          by: "plan",
+          plan: "round",
+          for_each: "pieces",
+          one_by_one: true,
+          asked: { piece: "{{item}}", branch: "v3" },
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(report.problems, []);
+  const step = report.plan?.steps[1];
+  assert.equal(step?.one_by_one, true);
+  assert.deepEqual(step?.asked, { piece: "{{item}}", branch: "v3" });
+  const said = wordsText(report.plan!);
+  assert.match(said, /asked “branch: v3, piece: \{\{item\}\}”/);
+  assert.match(said, /one after the other/);
 });
