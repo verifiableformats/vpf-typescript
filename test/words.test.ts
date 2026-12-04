@@ -176,3 +176,26 @@ test("a plan's step says what it asks and a judge says it reads the web", () => 
     assert.ok(shown.includes(line), `${line}\n${shown}`);
   }
 });
+
+test("a proof for one path and work that cannot be undone are said", () => {
+  const report = check(`{
+    "$schema": "vpf/1.1",
+    "wish": "A release",
+    "steps": [
+      { "id": "design", "do": "Answer mac or cloud.", "by": "person", "choices": ["mac", "cloud"] },
+      { "id": "build", "do": "Build it.", "by": "agent",
+        "proof": [ { "by": "algorithm", "run": "make test" },
+                   { "by": "person", "ask": "Works on the Mac?", "when": { "design": "mac" } } ] },
+      { "id": "push", "do": "Push the tag.", "by": "algorithm", "run": "git push", "irreversible": true }
+    ]
+  }`);
+  assert.deepEqual(report.problems, []);
+  assert.ok(report.plan);
+  const shown = wordsText(report.plan);
+  for (const line of [
+    "                  The person who asked answers yes to: “Works on the Mac?”\n                  Only when design answers “mac”.\n",
+    "  When:           It cannot be undone: the person who asked approves before it starts.\n",
+  ]) {
+    assert.ok(shown.includes(line), `${line}\n${shown}`);
+  }
+});
