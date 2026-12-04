@@ -59,3 +59,12 @@ test("--version says the version of the package", () => {
   assert.equal(run.status, 0);
   assert.equal(run.stdout, `vpf ${version}\n`);
 });
+
+test("check says its version when it does not know a field", () => {
+  const run = vpf("check", "conformance/plans/file-unknown-step-field.vpf.json");
+  assert.equal(run.status, 1);
+  const version = (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }).version;
+  const hint = `  This is vpf ${version}, and VPF 1.1 is still a draft: a newer vpf may know a field this one does not.\n`;
+  assert.ok(run.stdout.endsWith(hint), run.stdout);
+  assert.ok(!vpf("check", "conformance/plans/several-problems.vpf.json").stdout.includes(hint));
+});
