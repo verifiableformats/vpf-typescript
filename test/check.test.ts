@@ -76,3 +76,17 @@ test("deadlines are dates with offsets or durations above zero", () => {
   for (const text of good) assert.ok(isDeadline(text), text);
   for (const text of bad) assert.ok(!isDeadline(text), text);
 });
+
+test("a start keeps the dates from and until which runs start", () => {
+  const report = check(
+    JSON.stringify({
+      $schema: "vpf/1.1",
+      wish: "The monthly sales report",
+      start: { on: "schedule", dates: [1], time: "08:00", from: "2027-01-15T00:00-03:00", until: "2027-06-30T23:59-03:00" },
+      steps: [{ id: "numbers", do: "Export the sales.", by: "algorithm", run: "export-sales" }],
+    }),
+  );
+  assert.equal(report.mayRun, true);
+  assert.equal(report.plan?.start?.from, "2027-01-15T00:00-03:00");
+  assert.equal(report.plan?.start?.until, "2027-06-30T23:59-03:00");
+});
