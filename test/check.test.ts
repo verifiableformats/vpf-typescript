@@ -105,7 +105,7 @@ test("a plan's step asks with named texts, and a step does its items one after t
           plan: "round",
           for_each: "pieces",
           one_by_one: true,
-          asked: { piece: "{{item}}", branch: "v3" },
+          asked: { piece: "{{item}}", branch: "v3", attempts: 2, files: ["notes/{{item}}.md"] },
         },
       ],
     }),
@@ -113,8 +113,8 @@ test("a plan's step asks with named texts, and a step does its items one after t
   assert.deepEqual(report.problems, []);
   const step = report.plan?.steps[1];
   assert.equal(step?.one_by_one, true);
-  assert.deepEqual(step?.asked, { piece: "{{item}}", branch: "v3" });
+  assert.deepEqual(step?.asked, { piece: "{{item}}", branch: "v3", attempts: 2, files: ["notes/{{item}}.md"] });
   const said = wordsText(report.plan!);
-  assert.match(said, /asked “branch: v3, piece: \{\{item\}\}”/);
+  assert.ok(said.includes('asked “attempts: 2, branch: v3, files: ["notes/{{item}}.md"], piece: {{item}}”'), said);
   assert.match(said, /one after the other/);
 });
