@@ -6,6 +6,9 @@ import { readFileSync } from "node:fs";
 import { check, describeProblem, type Report } from "./check.js";
 import { wordsText } from "./words.js";
 
+/** The version of this checker, as in its package. */
+const VERSION = "0.4.0";
+
 const USAGE = `Usage: vpf check [--json] <files...>
        vpf show <file>
 
@@ -27,6 +30,9 @@ function printProblems(file: string, report: Report): void {
   const count = report.problems.length;
   process.stdout.write(`${file}: ${count} ${count === 1 ? "problem" : "problems"}\n`);
   for (const problem of report.problems) process.stdout.write(`  ${describeProblem(problem)}\n`);
+  if (report.problems.some((problem) => problem.detail?.includes("is not a field of VPF 1.1"))) {
+    process.stdout.write(`  This is vpf ${VERSION}, and VPF 1.1 is still a draft: a newer vpf may know a field this one does not.\n`);
+  }
 }
 
 function checkFiles(files: string[], json: boolean): number {
@@ -74,7 +80,7 @@ function main(args: string[]): number {
   }
   if (command === "show" && rest.length === 1 && rest[0] !== undefined) return show(rest[0]);
   if (command === "--version" || command === "-V") {
-    process.stdout.write("vpf 0.4.0\n");
+    process.stdout.write(`vpf ${VERSION}\n`);
     return 0;
   }
   if (command === "--help" || command === "-h") {
