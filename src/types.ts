@@ -15,13 +15,23 @@ export type Tool = "read" | "write" | "commands" | "internet" | "screen";
 /** A day of the week. */
 export type Day = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
+/** The dates between which runs start, which any start may have. */
+export interface StartDates {
+  /** No run starts before this date and time with its offset. */
+  from?: string;
+  /** No run starts after this date and time with its offset; a run already going goes on. */
+  until?: string;
+}
+
 /** When a run starts. `{ on: "asked" }` when a plan has none. */
-export type Start =
-  | { on: "asked" }
-  | { on: "schedule"; days?: Day[]; dates?: number[]; time: string }
-  | { on: "every"; minutes: number }
-  | { on: "files"; paths: string[] }
-  | { on: "request" };
+export type Start = StartDates &
+  (
+    | { on: "asked" }
+    | { on: "schedule"; days?: Day[]; dates?: number[]; time: string }
+    | { on: "every"; minutes: number }
+    | { on: "files"; paths: string[] }
+    | { on: "request" }
+  );
 
 /** How far one run may go. */
 export interface Limits {

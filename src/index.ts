@@ -13,6 +13,7 @@ export {
   type Proof,
   type Prover,
   type Start,
+  type StartDates,
   type Step,
   type Tool,
 } from "./types.js";

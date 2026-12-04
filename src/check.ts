@@ -110,7 +110,9 @@ function shape(plan: unknown): string[] {
     const fields = isObject(start) && isText(start["on"]) && has(START, start["on"]) ? START[start["on"]] : undefined;
     if (!isObject(start) || fields === undefined) wrong.push("start.on is not a kind of start");
     else {
-      only(start, ["on", ...fields], "start.");
+      only(start, ["on", "from", "until", ...fields], "start.");
+      may(start, "from", isText, "start.");
+      may(start, "until", isText, "start.");
       const tests: Record<string, Test> = {
         days: (v) => Array.isArray(v) && v.every(oneOf(DAYS)),
         dates: (v) => Array.isArray(v) && v.every(Number.isInteger),
@@ -376,6 +378,12 @@ export function check(text: string): Report {
   }
   if (start.on === "every" && start.minutes === 0) add(null, "start.minutes");
   if (start.on === "files" && start.paths.every(blank)) add(null, "start.paths");
+  const from = start.from === undefined ? undefined : instant(start.from);
+  if (start.from !== undefined && from === undefined) add(null, "start.from");
+  if (start.until !== undefined) {
+    const until = instant(start.until);
+    if (until === undefined || (from !== undefined && until <= from)) add(null, "start.until");
+  }
 
   const limits = plan.limits ?? {};
   if (limits.repeats !== undefined && (limits.repeats < 1 || limits.repeats > 100)) add(null, "limits.repeats");
