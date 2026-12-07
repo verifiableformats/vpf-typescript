@@ -44,11 +44,11 @@ npx @verifiableplanformat/vpf show plan.vpf.json       # the plan in words
 ```
 
 The command, its output and the words are the same as those of the
-[Rust SDK](https://github.com/verifiableplanformat/rust-sdk).
+[Rust SDK](https://github.com/verifiableformats/vpf-rust).
 
 ## Conformance
 
-`conformance/` and `examples/` are copied from the [specification](https://github.com/verifiableplanformat/vpf),
+`conformance/` and `examples/` are copied from the [specification](https://github.com/verifiableformats/vpf),
 and the tests check every case and every example. `scripts/sync-conformance.sh path/to/vpf` copies them again.
 
 ## Development

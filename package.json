@@ -6,7 +6,7 @@
   "homepage": "https://verifiableplanformat.org",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/verifiableplanformat/typescript-sdk.git"
+    "url": "git+https://github.com/verifiableformats/vpf-typescript.git"
   },
   "license": "Apache-2.0",
   "type": "module",
