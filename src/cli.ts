@@ -7,7 +7,7 @@ import { check, describeProblem, type Report } from "./check.js";
 import { wordsText } from "./words.js";
 
 /** The version of this checker, as in its package. */
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
 
 const USAGE = `Usage: vpf check [--json] <files...>
        vpf show <file>

@@ -1,6 +1,6 @@
 {
   "name": "@verifiableformats/vpf",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Read, check and show plans in the Verifiable Plan Format (VPF).",
   "keywords": ["vpf", "plan", "agents", "workflow", "verification"],
   "homepage": "https://verifiableformats.org/vpf/",
