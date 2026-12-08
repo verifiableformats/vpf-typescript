@@ -4,13 +4,16 @@ Read, check and show plans in the [Verifiable Plan Format](https://verifiablepla
 and JavaScript. Every step of a plan says what is wanted, who does it and what proves it is done.
 
 ```sh
-npm install @verifiableplanformat/vpf
+npm install @verifiableformats/vpf
 ```
+
+Versions up to 0.5.0 were published as `@verifiableplanformat/vpf`, which is now deprecated; 0.5.0 is the same code
+under both names.
 
 ## Check a plan
 
 ```ts
-import { check, describeProblem } from "@verifiableplanformat/vpf";
+import { check, describeProblem } from "@verifiableformats/vpf";
 
 const report = check(text);
 if (report.mayRun) {
@@ -26,7 +29,7 @@ about (`null` for the whole plan), its sentence and, at times, a detail. A plan 
 ## Show a plan in words
 
 ```ts
-import { check, words, wordsText } from "@verifiableplanformat/vpf";
+import { check, words, wordsText } from "@verifiableformats/vpf";
 
 const plan = check(text).plan;
 if (plan) {
@@ -38,9 +41,9 @@ if (plan) {
 ## The command
 
 ```sh
-npx @verifiableplanformat/vpf check plan.vpf.json      # every problem; ends with 1 when a plan may not run
-npx @verifiableplanformat/vpf check --json *.vpf.json  # the same, in JSON
-npx @verifiableplanformat/vpf show plan.vpf.json       # the plan in words
+npx @verifiableformats/vpf check plan.vpf.json      # every problem; ends with 1 when a plan may not run
+npx @verifiableformats/vpf check --json *.vpf.json  # the same, in JSON
+npx @verifiableformats/vpf show plan.vpf.json       # the plan in words
 ```
 
 The command, its output and the words are the same as those of the
