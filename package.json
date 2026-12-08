@@ -3,7 +3,7 @@
   "version": "0.5.0",
   "description": "Read, check and show plans in the Verifiable Plan Format (VPF).",
   "keywords": ["vpf", "plan", "agents", "workflow", "verification"],
-  "homepage": "https://verifiableplanformat.org",
+  "homepage": "https://verifiableformats.org/vpf/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/verifiableformats/vpf-typescript.git"

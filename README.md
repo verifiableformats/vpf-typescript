@@ -1,6 +1,6 @@
 # VPF for TypeScript
 
-Read, check and show plans in the [Verifiable Plan Format](https://verifiableplanformat.org) (VPF), from TypeScript
+Read, check and show plans in the [Verifiable Plan Format](https://verifiableformats.org/vpf/) (VPF), from TypeScript
 and JavaScript. Every step of a plan says what is wanted, who does it and what proves it is done.
 
 ```sh
