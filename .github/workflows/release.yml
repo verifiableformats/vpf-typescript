@@ -1,6 +1,5 @@
 # Publishes @verifiableformats/vpf to npm when a release is published on GitHub, after the same checks as every
-# push, with provenance. npm trusts this workflow by Trusted Publishing, so no token is kept. The first publication
-# of the package needs a token: put it in the secret NPM_TOKEN of the release environment, and remove it after.
+# push, with provenance. npm trusts this workflow by Trusted Publishing, so no token is kept anywhere.
 name: release
 
 on:
@@ -31,5 +30,3 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
